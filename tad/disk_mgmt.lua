@@ -1,0 +1,106 @@
+dofile("tad/common.lua")
+
+--region data.json
+local dataPath = "tad/data.json"
+function GetData()
+    if not fs.exists(dataPath) then
+        print("TAD Error: data.json is missing!")
+        return nil
+    end
+
+    local file = io.open(dataPath, "r")
+    if not file then
+        print("TAD Error: Could not open data.json!")
+        return nil
+    end
+    local content = file:read("*a")
+    file:close()
+
+    return textutils.unserialiseJSON(content)
+end
+
+local function setData(data)
+    local str = textutils.serialiseJSON(data)
+
+    local file = fs.open(dataPath, "w")
+    if not file then
+        print("TAD Error: Could not open data.json!")
+        return false
+    end
+
+    file.write(str)
+    file.close()
+    return true
+end
+--endregion data.json
+
+function Reload()
+    -- Needs to:
+    -- Loop through all peripherals
+    -- Check each peripheral for if it's storage
+    -- Convert peripheral ID to disk ID
+    -- Store in data.json as a blank dict if not already stored
+
+    local data = GetData()
+    if not data then
+        print("TAD Error: Reload failed because data is nil!")
+    end
+
+    for _, periph in ipairs(peripheral.getNames()) do
+        if not periph then goto RELOAD_CONTINUE end
+
+        -- Check if storage, skip if not
+        if not peripheral.hasType(periph, "inventory") then goto RELOAD_CONTINUE end
+        
+        -- Convert to a disk ID
+        local diskId = DiskIdFromPeriph(periph)
+        if diskId == "" then goto RELOAD_CONTINUE end
+        
+        -- Check if diskId is in the data dictionary, add a new dictionary under diskId if not
+        if data and not data[diskId] then data[diskId] = {} end
+
+        ::RELOAD_CONTINUE::
+    end
+
+    local success = setData(data)
+    if success then print("TAD: Reloaded!")
+    else print("TAD Error: Reload failed because data could not be set!") end
+end
+
+--region DiskIdFromPeriph
+local presetNames = {
+    ["minecraft:barrel"]="bar",
+    ["minecraft:chest"]="cst",
+    ["minecraft:trapped_chest"]="tcs",
+    ["minecraft:shulker_box"]="box",
+    ["create:item_vault"]="civ",
+    ["sophisticatedbackpacks:backpack"]="sbp",
+    ["sophisticatedstorage:barrel"]="sbr",
+    ["sophisticatedstorage:shulker_box"]="sbx",
+    ["storagedrawers:standard_drawers"]="sds"
+}
+
+function DiskIdFromPeriph(periph)
+    -- Example 1: "minecraft:barrel_0" -> "minecraft:barrel", "0"
+    -- Example 2: "storagedrawers:standard_drawers_1_0" -> "storagedrawers:standard_drawers_1", "0"
+    local tempId, index = GetParts(periph)
+
+    -- Example 1: "minecraft:barrel" -> "minecraft:barrel", nil
+    -- Example 2: "storagedrawers:standard_drawers_1" -> "storagedrawers:standard_drawers", "1"
+    local itemId, secondIdx = GetParts(tempId)
+
+    -- If there isn't a second index (usually isn't but storagedrawers is weird)
+    if not secondIdx or not IsInt(secondIdx) then
+        itemId = tempId -- Runs only when there is one integer at the end
+        secondIdx = ""
+    end
+
+    local presetName = presetNames[itemId]
+    if not presetName then -- Cba to implement non-presets, can implement it later
+        print(periph .. " is not a preset! Non-presets aren't implemented yet")
+        return ""
+    end
+
+    return secondIdx .. presetName .. index
+end
+--endregion DiskIdFromPeriph
