@@ -37,12 +37,14 @@ end
 local function shouldForceLimit(periph)
     return periph:match("^minecraft:") or periph:match("^create:")
 end
-function Reload()
+function ReloadDisks()
     -- Needs to:
     -- Loop through all peripherals
     -- Check each peripheral for if it's storage
     -- Convert peripheral ID to disk ID
     -- Store in data.json as a blank dict if not already stored
+
+    -- Later need to add a check for if a disk isn't in peripheral.getNames() but is in data.json
 
     local data = GetData()
     if not data then
@@ -87,9 +89,7 @@ function Reload()
         ::RELOAD_CONTINUE::
     end
 
-    local success = SetData(data)
-    if success then print("TAD: Reloaded!")
-    else print("TAD Error: Reload failed because data could not be set!") end
+    return SetData(data)
 end
 
 --region DiskIdFromPeriph

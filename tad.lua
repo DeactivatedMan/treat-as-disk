@@ -1,5 +1,4 @@
-dofile("tad/disk_mgmt.lua")
-dofile("tad/printing.lua")
+dofile("tad/api.lua")
 
 local args = {...}
 
@@ -7,7 +6,7 @@ if #args == 0 or args[1] == "help" then
     print([[
 tad reload - Reloads TAD, rechecks peripherals
 tad list - List all disks and partitions
-tad part add DISK_ID SLOTS PRIORITY - Makes a new partition
+tad part add DISK_ID LABEL SLOTS - Makes a new partition
 tad part delete DISK_ID PART_ID - Deletes a partition
 tad part resize DISK_ID PART_ID SLOTS - Resizes an partition
 tad list DISK_ID - Lists all partitions on disk
@@ -20,28 +19,21 @@ tad search STRING - Logs all locations with matches]])
 end
 
 if args[1] == "reload" then
-    print("TAD: Reloading TAD...")
     Reload()
     return
 elseif args[1] == "list" then
-    local data = GetData()
-    if not data then
-        print("TAD Error: Cannot list without data.json!")
+    Lsblk(args[2])
+    return
+elseif args[1] == "part" then
+    if #args < 4 then
+        print("TAD Error: Not enough arguments!")
         return
     end
 
-    if #args == 2 then -- If user specifies a specific DiskID, remove everything else
-        local key = args[2]
-        if key and data[key] then
-            data = {[key]=data[key]}
-        else
-            print('TAD Error: Disk ID "' .. key .. '" not found!')
-            return
-        end
+    if args[2] == "add" then
+        AddPartition(args[3], args[4], args[5])
+        return
     end
-
-    PrintLsblkStyle(data)
-    return
 end
 
 

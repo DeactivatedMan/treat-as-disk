@@ -9,7 +9,7 @@ function PrintLsblkStyle(data)
         -- Collect all partition names
         local partition_keys = {}
         for k, _ in pairs(disk_content) do
-            if k ~= "size" and k ~= "stack_size" then
+            if k ~= "size" and k ~= "stack_size" then -- Disk metadata
                 table.insert(partition_keys, k)
             end
         end
