@@ -21,10 +21,10 @@ end
 if args[1] == "reload" then
     Reload()
     return
-elseif args[1] == "list" then
+elseif args[1] == "l" or args[1] == "list" then
     Lsblk(args[2])
     return
-elseif args[1] == "part" then
+elseif args[1] == "p" or args[1] == "part" then
     if #args < 4 then
         print("TAD Error: Not enough arguments!")
         return
@@ -33,13 +33,21 @@ elseif args[1] == "part" then
     if args[2] == "add" then
         AddPartition(args[3], args[4], args[5])
         return
-    elseif args[2] == "delete" or args[2] == "remove" then
+    elseif args[2] == "rm" or args[2] == "delete" or args[2] == "remove" then
         DeletePartition(args[3], args[4])
         return
-    elseif args[2] == "resize" then
+    elseif args[2] == "res" or args[2] == "resize" then
         ResizePartition(args[3], args[4], args[5])
         return
     end
+elseif args[1] == "r" or args[1] == "rule" then
+    if #args < 4 then
+        print("TAD Error: Not enough arguments!")
+        return
+    elseif args[2] == "clear" then args[5] = "*" end
+
+    SetRule(args[3], args[4], args[5])
+    return
 end
 
 

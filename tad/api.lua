@@ -213,14 +213,14 @@ function ResizePartition(diskId, partId, size)
         partData.size = size
     else -- Need to check if there's space on either end to resize
         local diskSize = diskData["size"]
-        
+
         local partitions = {}
         for k,v in pairs(diskData) do
             if k ~= "size" and k ~= "stack_size" then
                 table.insert(partitions, {id=k, starts=v.starts, size=v.size})
             end
         end
-        
+
         table.sort(partitions, function(a,b)
             return a.starts < b.starts
         end)
@@ -255,8 +255,42 @@ function ResizePartition(diskId, partId, size)
     diskData[partId] = partData
     data[diskId] = diskData
     local success = SetData(data)
-    if success then print('TAD: Resized partition "'..partId..'" from disk "'..diskId..'" to '..size..' slots!')
+    if success then print('TAD: Resized partition "'..partId..'" of disk "'..diskId..'" to '..size..' slots!')
     else print("TAD Error: Failed to save new data!") end
     return success
 end
 --endregion Partitions
+
+function SetRule(diskId, partId, optionalRule) -- If you leave optionalRule blank, it will reset to *
+    --region Validation
+    if not diskId or not partId then
+        print("TAD Error: Needs both a Disk ID and Partition ID!")
+        return false
+    elseif not optionalRule then optionalRule = "*" end
+
+    local data = GetData()
+    if not data then
+        print("TAD Error: Cannot add partitions without data.json!")
+        return false
+    end
+
+    local diskData = data[diskId]
+    if not diskData then
+        print('TAD Error: Disk "' .. diskId .. '" not found!')
+        return false
+    elseif not diskData[partId] then
+        print('TAD Error: Partition "' .. partId .. '" does not exist on this disk!')
+        return false
+    end
+    --endregion Validation
+
+    local partData = diskData[partId]
+    partData.rule = optionalRule
+    diskData[partId] = partData
+    data[diskId] = diskData
+
+    local success = SetData(data)
+    if success then print('TAD: Rule of partition "'..partId..'" of disk "'..diskId..'" changed to: '..optionalRule)
+    else print("TAD Error: Failed to save new data!") end
+    return success
+end
