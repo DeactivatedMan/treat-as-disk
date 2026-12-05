@@ -1,5 +1,4 @@
 dofile("tad/disk_mgmt.lua")
-dofile("tad/printing.lua")
 dofile("tad/common.lua")
 
 -- All functions return a true/false success value
@@ -49,7 +48,7 @@ function AddPartition(diskId, partId, size, optionalRule)
 
     local data = GetData()
     if not data then
-        print("TAD Error: Cannot edit partitions without data.json!")
+        print("TAD Error: Cannot add partitions without data.json!")
         return false
     end
 
@@ -144,5 +143,36 @@ function AddPartition(diskId, partId, size, optionalRule)
     }
     data[diskId] = diskData
     local success = SetData(data)
+    if success then print('TAD: Partition of label "'..partId..'" and size '..size..' added to disk "'..diskId..'"!')
+    else print("TAD Error: Failed to save new data!") end
+    return success
+end
+
+function DeletePartition(diskId, partId)
+    if not diskId or not partId then
+        print("TAD Error: Needs both a Disk ID and Partition ID!")
+        return false
+    end
+
+    local data = GetData()
+    if not data then
+        print("TAD Error: Cannot delete partitions without data.json!")
+        return false
+    end
+
+    local diskData = data[diskId]
+    if not diskData then
+        print('TAD Error: Disk ID "' .. diskId .. '" not found!')
+        return false
+    elseif not diskData[partId] then
+        print('TAD Error: Partition ID "' .. partId .. '" does not exist on this disk!')
+        return false
+    end
+
+    diskData[partId] = nil
+    data[diskId] = diskData
+    local success = SetData(data)
+    if success then print('TAD: Partition of label "'..partId..'" removed from disk "'..diskId..'"!')
+    else print("TAD Error: Failed to save new data!") end
     return success
 end

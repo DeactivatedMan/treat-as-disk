@@ -33,6 +33,12 @@ elseif args[1] == "part" then
     if args[2] == "add" then
         AddPartition(args[3], args[4], args[5])
         return
+    elseif args[2] == "delete" then
+        DeletePartition(args[3], args[4])
+        return
+    elseif args[2] == "resize" then
+        
+        return
     end
 end
 
