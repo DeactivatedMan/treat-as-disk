@@ -1,4 +1,5 @@
 dofile("tad/disk_mgmt.lua")
+dofile("tad/printing.lua")
 
 local args = {...}
 
@@ -23,13 +24,24 @@ if args[1] == "reload" then
     Reload()
     return
 elseif args[1] == "list" then
-    if #args == 1 then -- List all disks and partitions
-        
-        return
-    else -- List the partitions of a single disk
-        print("TAD Error: Not implemented!")
+    local data = GetData()
+    if not data then
+        print("TAD Error: Cannot list without data.json!")
         return
     end
+
+    if #args == 2 then -- If user specifies a specific DiskID, remove everything else
+        local key = args[2]
+        if key and data[key] then
+            data = {[key]=data[key]}
+        else
+            print('TAD Error: Disk ID "' .. key .. '" not found!')
+            return
+        end
+    end
+
+    PrintLsblkStyle(data)
+    return
 end
 
 

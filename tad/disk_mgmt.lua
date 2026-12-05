@@ -19,7 +19,7 @@ function GetData()
     return textutils.unserialiseJSON(content)
 end
 
-local function setData(data)
+function SetData(data)
     local str = textutils.serialiseJSON(data)
 
     local file = fs.open(dataPath, "w")
@@ -34,6 +34,9 @@ local function setData(data)
 end
 --endregion data.json
 
+local function shouldForceLimit(periph)
+    return periph:match("^minecraft:") or periph:match("^create:")
+end
 function Reload()
     -- Needs to:
     -- Loop through all peripherals
@@ -55,14 +58,27 @@ function Reload()
         -- Convert to a disk ID
         local diskId = DiskIdFromPeriph(periph)
         if diskId == "" then goto RELOAD_CONTINUE end
+
+        -- Get peripheral
+        local disk = peripheral.wrap(periph)
+        if not disk then goto RELOAD_CONTINUE end
+
+        -- Get total number of slots
+        local slot_size = 0
+        if disk.size then slot_size = disk.size() end
+        
+        -- Get the stack size, which for some reason is bugged at 99 for Minecraft and Create
+        local stack_size = 64
+        if disk.getItemLimit and not shouldForceLimit(periph) then stack_size = disk.getItemLimit(2) end
+
         
         -- Check if diskId is in the data dictionary, add a new dictionary under diskId if not
-        if data and not data[diskId] then data[diskId] = {} end
+        if data and not data[diskId] then data[diskId] = {["size"]=slot_size,["stack_size"]=stack_size} end
 
         ::RELOAD_CONTINUE::
     end
 
-    local success = setData(data)
+    local success = SetData(data)
     if success then print("TAD: Reloaded!")
     else print("TAD Error: Reload failed because data could not be set!") end
 end
