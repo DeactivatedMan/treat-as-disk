@@ -73,7 +73,16 @@ function Reload()
 
         
         -- Check if diskId is in the data dictionary, add a new dictionary under diskId if not
-        if data and not data[diskId] then data[diskId] = {["size"]=slot_size,["stack_size"]=stack_size} end
+        if data then
+            -- If not in the data dictionary, add a new item with metadata
+            if not data[diskId] then data[diskId] = {["size"]=slot_size,["stack_size"]=stack_size}
+            else -- If already in the dictionary, update the size and stack size values
+                local prevData = data[diskId]
+                prevData["size"] = slot_size
+                prevData["stack_size"] = stack_size
+                data[diskId] = prevData
+            end
+        end
 
         ::RELOAD_CONTINUE::
     end
