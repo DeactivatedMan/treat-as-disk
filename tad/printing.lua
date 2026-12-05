@@ -15,11 +15,10 @@ function PrintLsblkStyle(data)
         end
         
         -- Format the main disk header line
-        local slot_word = (slot_size == 1) and "slot" or "slots"
-        local disk_header = string.format("%s - %d %s - %d items", diskId, slot_size, slot_word, total_items)
+        local disk_header = string.format("%s - %d %s - %d items", diskId, slot_size, "slots", total_items)
         
         print(disk_header)
-        if #partition_keys == not 0 then -- Loops through every partition in this disk
+        if #partition_keys > 0 then -- Loops through every partition in this disk
             for i, part_name in ipairs(partition_keys) do
                 local part_info = disk_content[part_name]
                 
