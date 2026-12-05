@@ -32,6 +32,7 @@ function Lsblk(optionalDiskId)
     return true
 end
 
+--region Partitions
 function AddPartition(diskId, partId, size, optionalRule)
     --region Validation
     -- Why is validation so tedious...
@@ -54,10 +55,10 @@ function AddPartition(diskId, partId, size, optionalRule)
 
     local diskData = data[diskId]
     if not diskData then
-        print('TAD Error: Disk ID "' .. diskId .. '" not found!')
+        print('TAD Error: Disk "' .. diskId .. '" not found!')
         return false
     elseif diskData[partId] then
-        print('TAD Error: Partition ID "' .. partId .. '" already exists on this disk!')
+        print('TAD Error: Partition "' .. partId .. '" already exists on this disk!')
         return false
     end
 
@@ -66,7 +67,7 @@ function AddPartition(diskId, partId, size, optionalRule)
         print("TAD Error: Disk does not have size data!")
         return false
     elseif size > diskSize then
-        print("TAD Error: Disk too small, only " .. diskSize .. " available on disk!")
+        print("TAD Error: Disk too small, only " .. diskSize .. " slots available on disk!")
         return false
     end
     --endregion Validation
@@ -131,7 +132,7 @@ function AddPartition(diskId, partId, size, optionalRule)
     --endregion Lots of checking
 
     if not startAt then
-        print("TAD Error: No available space on disk for a partition of size " .. size .. " slots!")
+        print("TAD Error: No available space on disk for a partition of " .. size .. " slots!")
         return false
     end
 
@@ -143,7 +144,7 @@ function AddPartition(diskId, partId, size, optionalRule)
     }
     data[diskId] = diskData
     local success = SetData(data)
-    if success then print('TAD: Partition of label "'..partId..'" and size '..size..' added to disk "'..diskId..'"!')
+    if success then print('TAD: Added partition "'..partId..'" of '..size..' slots to disk "'..diskId..'"!')
     else print("TAD Error: Failed to save new data!") end
     return success
 end
@@ -162,17 +163,100 @@ function DeletePartition(diskId, partId)
 
     local diskData = data[diskId]
     if not diskData then
-        print('TAD Error: Disk ID "' .. diskId .. '" not found!')
+        print('TAD Error: Disk "' .. diskId .. '" not found!')
         return false
     elseif not diskData[partId] then
-        print('TAD Error: Partition ID "' .. partId .. '" does not exist on this disk!')
+        print('TAD Error: Partition "' .. partId .. '" does not exist on this disk!')
         return false
     end
 
     diskData[partId] = nil
     data[diskId] = diskData
     local success = SetData(data)
-    if success then print('TAD: Partition of label "'..partId..'" removed from disk "'..diskId..'"!')
+    if success then print('TAD: Removed partition "'..partId..'" from disk "'..diskId..'"!')
     else print("TAD Error: Failed to save new data!") end
     return success
 end
+
+function ResizePartition(diskId, partId, size)
+    --region Validation
+    size = SafeToInt(size)
+    if not diskId or not partId then
+        print("TAD Error: Needs both a Disk ID and Partition ID!")
+        return false
+    elseif not size or size < 1 then
+        print("TAD Error: Invalid size!")
+        return false
+    end
+
+    local data = GetData()
+    if not data then
+        print("TAD Error: Cannot add partitions without data.json!")
+        return false
+    end
+
+    local diskData = data[diskId]
+    if not diskData then
+        print('TAD Error: Disk "' .. diskId .. '" not found!')
+        return false
+    elseif not diskData[partId] then
+        print('TAD Error: Partition "' .. partId .. '" does not exist on this disk!')
+        return false
+    elseif diskData["size"] < size then
+        print("TAD Error: Disk is too small!")
+        return false
+    end
+    --endregion Validation
+
+    local partData = diskData[partId]
+    if partData.size > size then -- Can always lower the size of a partition
+        partData.size = size
+    else -- Need to check if there's space on either end to resize
+        local diskSize = diskData["size"]
+        
+        local partitions = {}
+        for k,v in pairs(diskData) do
+            if k ~= "size" and k ~= "stack_size" then
+                table.insert(partitions, {id=k, starts=v.starts, size=v.size})
+            end
+        end
+        
+        table.sort(partitions, function(a,b)
+            return a.starts < b.starts
+        end)
+
+        -- Find neighbouring boundaries
+        local prevEnd = 1
+        local nextStart = diskSize+1
+
+        for i,p in ipairs(partitions) do
+            if p.id == partId then
+                if i > 1 then prevEnd = partitions[i-1].starts + partitions[i-1].size end
+                if i < #partitions then nextStart = partitions[i+1].starts end
+                break
+            end
+        end
+
+        local currEnd = partData.starts + partData.size
+
+        -- Check ability to expand forward
+        local maxFwdSize = nextStart - partData.starts
+        if size <= maxFwdSize then partData.size = size
+        -- Check ability to expand backward
+        elseif partData.starts > prevEnd and size <= (currEnd - prevEnd) then
+            partData.starts = currEnd - size
+            partData.size = size
+        else
+            print('TAD Error: Not enough space to resize partition "'..partId..'" to '..size..' slots!')
+            return false
+        end
+    end
+
+    diskData[partId] = partData
+    data[diskId] = diskData
+    local success = SetData(data)
+    if success then print('TAD: Resized partition "'..partId..'" from disk "'..diskId..'" to '..size..' slots!')
+    else print("TAD Error: Failed to save new data!") end
+    return success
+end
+--endregion Partitions
