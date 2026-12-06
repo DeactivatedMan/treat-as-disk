@@ -16,20 +16,27 @@ PERIPHS_TO_IGNORE = {
 
 CACHE_FOLDER = "/tad/cache/"
 
+---@param str string
+---@return boolean
 function IsInt(str)
     return str:match("^%d+$") ~= nil
 end
 
+---@param str string
+---@return string, string
 function GetParts(str)
     return str:match("^(.*)_(.*)$")
 end
 
+---@param str string
+---@return integer
 function SafeToInt(str)
     local num = tonumber(str)
     if not num then num = 0 end
     return num
 end
 
+---@param data table
 function PrintLsblkStyle(data)
     -- Loops through each disk
     for diskId, disk_content in pairs(data) do

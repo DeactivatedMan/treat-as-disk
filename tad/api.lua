@@ -3,7 +3,7 @@ dofile("tad/common.lua")
 
 -- All functions return a true/false success value
 -- Any value with "optional" at the start, as the name suggests, is optional
-
+---@return boolean
 function Reload()
     print("TAD: Reloading TAD...")
     local success = ReloadDisks()
@@ -11,7 +11,8 @@ function Reload()
     else print("TAD Error: Reload failed because data could not be set!") end
     return success
 end
-
+---@param optionalDiskId string|nil
+---@return boolean
 function Lsblk(optionalDiskId)
     local data = GetData()
     if not data then
@@ -32,7 +33,23 @@ function Lsblk(optionalDiskId)
     return true
 end
 
+---@param optionalSkipFails boolean|nil
+---@return boolean
+function Recache(optionalSkipFails)
+    print("TAD: Recaching")
+    local success = RecacheDisks(optionalSkipFails)
+    if success then print("TAD: Recached disks!")
+    else print("TAD Error: Could not recache disks!") end
+    return true
+end
+
 --region Partitions
+
+---@param diskId string
+---@param partId string
+---@param size string|integer
+---@param optionalRule string|nil
+---@return boolean
 function AddPartition(diskId, partId, size, optionalRule)
     --region Validation
     -- Why is validation so tedious...
@@ -149,6 +166,9 @@ function AddPartition(diskId, partId, size, optionalRule)
     return success
 end
 
+---@param diskId string
+---@param partId string
+---@return boolean
 function DeletePartition(diskId, partId)
     if not diskId or not partId then
         print("TAD Error: Needs both a Disk ID and Partition ID!")
@@ -178,6 +198,10 @@ function DeletePartition(diskId, partId)
     return success
 end
 
+---@param diskId string
+---@param partId string
+---@param size string|integer
+---@return boolean
 function ResizePartition(diskId, partId, size)
     --region Validation
     size = SafeToInt(size)
@@ -259,9 +283,14 @@ function ResizePartition(diskId, partId, size)
     else print("TAD Error: Failed to save new data!") end
     return success
 end
+
 --endregion Partitions
 
-function SetRule(diskId, partId, optionalRule) -- If you leave optionalRule blank, it will reset to *
+---@param diskId string
+---@param partId string
+---@param optionalRule string|nil
+---@return boolean
+function SetRule(diskId, partId, optionalRule)
     --region Validation
     if not diskId or not partId then
         print("TAD Error: Needs both a Disk ID and Partition ID!")
@@ -295,6 +324,7 @@ function SetRule(diskId, partId, optionalRule) -- If you leave optionalRule blan
     return success
 end
 
+---@return boolean
 function InputItems()
     local inPeriph = peripheral.wrap(INPUT_PERIPHERAL)
     if not inPeriph or not peripheral.hasType(inPeriph, "inventory") then
@@ -312,6 +342,7 @@ function InputItems()
     local betterList = {}
     local sigToIndex = {}
 
+    -- Make an optimised list of every item in the input container
     for slot, item in pairs(rawList) do
         local stringsList = { item.name } -- Always includes the ItemID
 
@@ -346,6 +377,7 @@ function InputItems()
             -- If item doesn't already exist then add it to both lists
             local idx = #betterList +1
             betterList[idx] = {
+                ["itemId"] = item.name,
                 ["count"] = item.count,
                 ["strings"] = stringsList,
                 ["slots"] = { slot }
@@ -356,44 +388,95 @@ function InputItems()
         ::INPUT_BETTERLIST_CONTINUE::
     end
 
-    for _, diskData in pairs(data) do
+    -- Loop through every disk
+    for diskId, diskData in pairs(data) do
         local diskPeriph = diskData["periph"] and peripheral.wrap(diskData["periph"])
         if not diskPeriph then
-            print("Disk Peripheral not found!")
+            print("Disk peripheral not found!")
             goto INPUT_DISK_CONTINUE
         end
 
+        -- Load disk cache
+        local diskCache = GetData(CACHE_FOLDER..diskId)
+        if not diskCache then diskCache = {} end
+
+        -- Fast method, tries pushing to existing cached slots for known itemIDs
+        for i=#betterList, 1, -1 do
+            local itemData = betterList[i]
+            local cachedSlots = diskCache[itemData.itemId]
+
+            if cachedSlots then -- Loop through all cached slots under the same itemID
+                for _, targetSlot in ipairs(cachedSlots) do
+                    if itemData.count <= 0 then break end
+
+                    -- Loop through all slots for this item
+                    for _, sourceSlot in ipairs(itemData.slots) do
+                        if itemData.count <= 0 then break end
+
+                        local transferred = peripheral.call(INPUT_PERIPHERAL, "pushItems", diskData["periph"], sourceSlot, 9999, targetSlot) or 0
+                        if transferred > 0 then itemData.count = itemData.count - transferred end
+                    end
+                end
+            end
+
+            -- Remove if item is gone
+            if itemData.count <= 0 then table.remove(betterList, i) end
+        end
+
+        if #betterList == 0 then -- If betterList is entirely cleared, no need to do anything else
+            SetData(diskCache, CACHE_FOLDER..diskId)
+            --goto INPUT_DISK_CONTINUE
+            return
+        end
+
+        -- Slow method, loops through all partitions and matches with regex
         for partId, partData in pairs (diskData) do
             if DISK_METADATA[partId] then goto INPUT_PART_CONTINUE end
 
             local rule = partData.rule
 
-            for _, itemData in pairs(betterList) do
-                local matched = rule == "*"
-                if not matched then for _, text in ipairs(itemData.strings) do
+            for i=#betterList, 1, -1 do
+                local itemData = betterList[i]
+                local matched = rule == "*" -- * includes all, no point doing a match check for it
+                if not matched then for _,text in ipairs(itemData.strings) do
                     if text:match(rule) then
                         matched = true
                         break
                     end
                 end end
 
-                if matched then -- Try push to every slot in the partition
-                    for _, slot in ipairs(itemData.slots) do
+                if matched then
+                    for _, sourceSlot in ipairs(itemData.slots) do
                         if itemData.count <= 0 then break end
 
-                        for i=partData.starts, partData.starts+partData.size-1, 1 do
-                            local transferred = peripheral.call(INPUT_PERIPHERAL, "pushItems", diskData["periph"], slot, 9999, i) or 0
-                            itemData.count = itemData.count - transferred
+                        for targetSlot = partData.starts, partData.starts+partData.size-1, 1 do
+                            local transferred = peripheral.call(INPUT_PERIPHERAL, "pushItems", diskData["periph"], sourceSlot, 9999, targetSlot) or 0
+                            if transferred > 0 then -- Only runs if a transfer happened
+                                itemData.count = itemData.count - transferred
 
-                            if itemData.count <= 0 then break end
+                                -- Update cache to include targetSlot for this itemId
+                                diskCache[itemData.itemId] = diskCache[itemData.itemId] or {}
+                                local slotExists = false
+                                for _, s in ipairs(diskCache[itemData.itemId]) do
+                                    if s == targetSlot then
+                                        slotExists = true
+                                        break
+                                    end
+                                end
+                                if not slotExists then table.insert(diskCache[itemData.itemId], targetSlot) end
+                            end
                         end
                     end
                 end
+
+                -- Remove if item is gone
+                if itemData.count <= 0 then table.remove(betterList, i) end
             end
 
             ::INPUT_PART_CONTINUE::
         end
 
+        SetData(diskCache, CACHE_FOLDER..diskId)
         ::INPUT_DISK_CONTINUE::
     end
 

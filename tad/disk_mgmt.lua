@@ -2,32 +2,51 @@ dofile("tad/common.lua")
 
 --region data.json
 local dataPath = "tad/data.json"
+---@param optionalPath string|nil
+---@return table|nil
 function GetData(optionalPath)
     if not optionalPath then optionalPath = dataPath end
 
+    -- If the file doesn't exist, create it with "{}" contents
     if not fs.exists(optionalPath) then
-        print("TAD Error: data.json is missing!")
-        return nil
+        -- Ensure the parent directory exists
+        local dir = fs.getDir(optionalPath)
+        if dir ~= "" and not fs.exists(dir) then
+            fs.makeDir(dir)
+        end
+
+        local file = fs.open(optionalPath, "w")
+        if not file then
+            print('TAD Error: Could not create file "'..optionalPath..'"!')
+            return nil
+        end
+        file.write("{}")
+        file.close()
+        return {} -- Known empty
     end
 
     local file = io.open(optionalPath, "r")
     if not file then
-        print('TAD Error: Could not open file !'..optionalPath..'"!')
+        print('TAD Error: Could not open file "'..optionalPath..'"!')
         return nil
     end
     local content = file:read("*a")
     file:close()
+    if content == "" then content = "{}" end -- If someone cleared data.json
 
     return textutils.unserialiseJSON(content)
 end
 
+---@param data table
+---@param optionalPath string|nil
+---@return boolean
 function SetData(data, optionalPath)
     if not optionalPath then optionalPath = dataPath end
     local str = textutils.serialiseJSON(data)
 
     local file = fs.open(optionalPath, "w")
     if not file then
-        print('TAD Error: Could not open file !'..optionalPath..'"!')
+        print('TAD Error: Could not open file "'..optionalPath..'"!')
         return false
     end
 
@@ -40,6 +59,8 @@ end
 local function shouldForceLimit(periph)
     return periph:match("^minecraft:") or periph:match("^create:")
 end
+
+---@return boolean
 function ReloadDisks()
     -- Needs to:
     -- Loop through all peripherals
@@ -50,7 +71,7 @@ function ReloadDisks()
     -- Later need to add a check for if a disk isn't in peripheral.getNames() but is in data.json
 
     local data = GetData()
-    if not data then print("TAD Error: Reload failed because data is nil!"); return end
+    if not data then print("TAD Error: Reload failed because data is nil!"); return false end
 
     for _, periph in ipairs(peripheral.getNames()) do
         if not periph or PERIPHS_TO_IGNORE[periph] or periph == INPUT_PERIPHERAL then goto RELOAD_CONTINUE end
@@ -94,6 +115,37 @@ function ReloadDisks()
     return SetData(data)
 end
 
+---@param optionalSkipFails boolean|nil
+---@return boolean
+function RecacheDisks(optionalSkipFails)
+    -- Loop through every disk
+    -- Get list of all items
+    -- Rewrite the cache
+    local data = GetData()
+    if not data then print("TAD Error: Recache failed because data is nil!"); return false end
+
+    for diskId, diskData in pairs(data) do
+        local diskPeriph = diskData["periph"] and peripheral.wrap(diskData["periph"])
+        if not diskPeriph then
+            print("Disk peripheral not found!")
+        else
+            local diskCache = {}
+
+            for slot, item in pairs(diskPeriph.list()) do
+                if diskCache[item.name] then table.insert(diskCache[item.name], slot)
+                else diskCache[item.name] = {slot} end
+            end
+
+            local success = SetData(diskCache, CACHE_FOLDER..diskId)
+            if not success then
+                print('TAD Error: Cache save failed for disk "'..diskId..'"!')
+                if not optionalSkipFails then return false end
+            end
+        end
+    end
+    return true
+end
+
 --region DiskIdFromPeriph
 local presetNames = {
     ["minecraft:barrel"]="bar",
@@ -107,6 +159,8 @@ local presetNames = {
     ["storagedrawers:standard_drawers"]="sds"
 }
 
+---@param periph string
+---@return string
 function DiskIdFromPeriph(periph)
     -- Example 1: "minecraft:barrel_0" -> "minecraft:barrel", "0"
     -- Example 2: "storagedrawers:standard_drawers_1_0" -> "storagedrawers:standard_drawers_1", "0"
@@ -131,8 +185,3 @@ function DiskIdFromPeriph(periph)
     return secondIdx .. presetName .. index
 end
 --endregion DiskIdFromPeriph
-
-function AddToCache(diskId, partId, slot, itemId)
-    local data = GetData(CACHE_FOLDER..diskId)
-    if not data then print('TAD Error: Cache for disk "'..diskId..'" missing!'); return end
-end

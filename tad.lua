@@ -21,6 +21,9 @@ end
 if args[1] == "reload" then
     Reload()
     return
+elseif args[1] == "recache" then
+    Recache()
+    return
 elseif args[1] == "l" or args[1] == "list" then
     Lsblk(args[2])
     return
