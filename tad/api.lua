@@ -41,6 +41,38 @@ function Lsblk(optionalDiskId)
     return true
 end
 
+--- Shows non-parition information for the inputted disk
+---@param diskId string
+---@return boolean
+function LogMetadataFor(diskId)
+    if not diskId then
+        print("TAD Error: Invalid diskId!")
+        return false
+    end
+
+    local data = GetData()
+    if not data then
+        print("TAD Error: Cannot list without data.json!")
+        return false
+    end
+
+    local diskData = data[diskId]
+    if not diskData then
+        print("TAD Error: Invalid diskId!")
+        return false
+    end
+    -- "%s - %d slots - %d items"
+    print(string.format([[
+
+    DiskID: %s
+    Peripheral: %s
+    Slots: %d
+    Stack Size: %d]],
+    diskId, diskData["periph"], diskData["size"], diskData["stack_size"]))
+
+    return true
+end
+
 --- Goes through all disks in data.json, gets a list of all items, and rewrites it all to cache<br>
 --- If SkipFails is nil/false, recaching will stop if it SetData() fails<br><br>
 --- Literally just a wrapper for disk_mgmt.lua's RecacheDisks()
@@ -63,17 +95,13 @@ end
 ---@return boolean
 function AddPartition(diskId, partId, size, optionalRule)
     --region Validation
-    -- Why is validation so tedious...
     size = SafeToInt(size)
-    if not diskId or not partId then
-        print("TAD Error: Needs both a Disk ID and Partition ID!")
-        return false
-    elseif not size or size < 1 then
-        print("TAD Error: Invalid size!")
-        return false
-    end
-
-    if not optionalRule then optionalRule = "*" end
+    if BulkValidate({
+        ["Needs a Disk ID"]=not diskId,
+        ["Needs a Partition ID"]=not partId,
+        ["Invalid Size"]=not size or size < 1,
+    }) then return false
+    elseif not optionalRule then optionalRule = "*" end
 
     local data = GetData()
     if not data then
@@ -82,22 +110,16 @@ function AddPartition(diskId, partId, size, optionalRule)
     end
 
     local diskData = data[diskId]
-    if not diskData then
-        print('TAD Error: Disk "' .. diskId .. '" not found!')
-        return false
-    elseif diskData[partId] then
-        print('TAD Error: Partition "' .. partId .. '" already exists on this disk!')
-        return false
-    end
+    if BulkValidate({
+        ['Disk "' .. diskId .. '" not found']=not diskData,
+        ['Partition "' .. partId .. '" already exists on this disk!']=diskData[partId],
+    }) then return false end
 
     local diskSize = diskData["size"]
-    if not diskSize then
-        print("TAD Error: Disk does not have size data!")
-        return false
-    elseif size > diskSize then
-        print("TAD Error: Disk too small, only " .. diskSize .. " slots available on disk!")
-        return false
-    end
+    if BulkValidate({
+        ["Disk does not have size data"]=not diskSize,
+        ['Disk too small, only " .. diskSize .. " slots available on disk']=size > diskSize,
+    }) then return false end
     --endregion Validation
 
     --region Lots of checking
@@ -572,4 +594,34 @@ function SearchItems(search, optionalToTransfer)
     end
 
     return true
+end
+
+--- Gets a list of all diskIds
+---@return table
+function GetDiskIds()
+    local data = GetData()
+    if not data then return {}
+    else return GetKeys(data) end
+end
+
+--- Gets a list of all partIds for this disk
+---@param diskId string
+---@return table
+function GetPartIds(diskId)
+    local data = GetData()
+    if not data then return {}
+    else return GetKeys(data[diskId], DISK_METADATA) end
+end
+
+--- Returns how many slots a disk has
+---@param diskId string
+---@return integer
+function GetDiskSlotCount(diskId)
+    local data = GetData()
+    if not data then return -1
+    else
+        local diskData = data[diskId]
+        if not diskData then return -1
+        else return diskData["size"] end
+    end
 end

@@ -3,6 +3,7 @@
         "fs",
         "textutils",
         "peripheral",
-        "bit"
+        "bit",
+        "shell"
     ]
 }

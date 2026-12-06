@@ -3,18 +3,7 @@ dofile("tad/api.lua")
 local args = {...}
 
 if #args == 0 or args[1] == "help" then
-    print([[
-tad reload - Reloads TAD, rechecks peripherals
-tad list - List all disks and partitions
-tad part add DISK_ID LABEL SLOTS - Makes a new partition
-tad part delete DISK_ID PART_ID - Deletes a partition
-tad part resize DISK_ID PART_ID SLOTS - Resizes an partition
-tad list DISK_ID - Lists all partitions on disk
-tad rule set DISK_ID PART_ID REGEX - Sets the partition's rule
-tad rule clear DISK_ID PART_ID - Resets to accepting everything
-tad input - Inputs all items from the left storage
-tad output STRING COUNT - Outputs set amount into the right storage
-tad search STRING - Logs all locations with matches]])
+    print("Read the readme.md for commands!")
     return
 end
 
@@ -59,6 +48,9 @@ elseif args[1] == "search" then
     return
 elseif args[1] == "output" then
     SearchItems(args[2], args[3])
+    return
+elseif args[1] == "m" or args[1] == "meta" then
+    LogMetadataFor(args[2])
     return
 end
 

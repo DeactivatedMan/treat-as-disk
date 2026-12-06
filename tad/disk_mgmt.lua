@@ -61,6 +61,8 @@ function SetData(data, optionalPath)
 end
 --endregion data.json
 
+--region Reload / Recache
+
 --- Internal, used by ReloadDisks() function
 ---@param periph string
 ---@return boolean
@@ -88,7 +90,7 @@ function ReloadDisks()
 
         -- Check if storage, skip if not
         if not peripheral.hasType(periph, "inventory") then goto RELOAD_CONTINUE end
-        
+
         -- Convert to a disk ID
         local diskId = DiskIdFromPeriph(periph)
         if diskId == "" then goto RELOAD_CONTINUE end
@@ -157,7 +159,9 @@ function RecacheDisks(optionalSkipFails)
     end
     return true
 end
+--endregion Reload / Recache
 
+--region DiskIdFromPeriph
 local presetNames = {
     ["minecraft:barrel"]="bar",
     ["minecraft:chest"]="cst",
@@ -169,6 +173,15 @@ local presetNames = {
     ["sophisticatedstorage:shulker_box"]="sbx",
     ["storagedrawers:standard_drawers"]="sds"
 }
+
+--- Internal, splits a string at the underscore
+---@param str string
+---@return string, string
+---@private
+local function getParts(str)
+    return str:match("^(.*)_(.*)$")
+end
+
 --- Converts the inputted peripheral name to a DiskId<br>
 --- Example 1: "minecraft:barrel_0" -> "bar0"<br>
 --- Example 2: "storagedrawers:standard_drawers_1_0" -> "1sds0"
@@ -177,11 +190,11 @@ local presetNames = {
 function DiskIdFromPeriph(periph)
     -- Example 1: "minecraft:barrel_0" -> "minecraft:barrel", "0"
     -- Example 2: "storagedrawers:standard_drawers_1_0" -> "storagedrawers:standard_drawers_1", "0"
-    local tempId, index = GetParts(periph)
+    local tempId, index = getParts(periph)
 
     -- Example 1: "minecraft:barrel" -> "minecraft:barrel", nil
     -- Example 2: "storagedrawers:standard_drawers_1" -> "storagedrawers:standard_drawers", "1"
-    local itemId, secondIdx = GetParts(tempId)
+    local itemId, secondIdx = getParts(tempId)
 
     -- If there isn't a second index (usually isn't but storagedrawers is weird)
     if not secondIdx or not IsInt(secondIdx) then
@@ -197,6 +210,7 @@ function DiskIdFromPeriph(periph)
 
     return secondIdx .. presetName .. index
 end
+--endregion DiskIdFromPeriph
 
 --- Shows disk(s) and all it's partitions in a format similar to the "lsblk" Linux command<br>
 --- Requires a table formatted like data.json
@@ -208,7 +222,7 @@ function PrintLsblkStyle(data)
         local slot_size = disk_content.size or 0
         local stack_size = disk_content.stack_size or 64
         local total_items = slot_size * stack_size
-        
+
         -- Collect all partition names
         local partition_keys = {}
         for k, _ in pairs(disk_content) do
@@ -216,20 +230,32 @@ function PrintLsblkStyle(data)
                 table.insert(partition_keys, k)
             end
         end
-        
+
         -- Format the main disk header line
-        local disk_header = string.format("%s - %d %s - %d items", diskId, slot_size, "slots", total_items)
-        
+        local disk_header = string.format("%s - %d slots - %d items", diskId, slot_size, total_items)
+
         print(disk_header)
         if #partition_keys > 0 then -- Loops through every partition in this disk
             for i, part_name in ipairs(partition_keys) do
                 local part_info = disk_content[part_name]
-                
                 -- Branch formatting for tree view
                 local branch_char = (i == #partition_keys) and "└─" or "├─"
-                
                 print(branch_char .. part_name .. " - " .. part_info.size .. " slots - " .. part_info.rule)
             end
         end
     end
+end
+
+--- Returns true when any of the validations are true<br>
+--- Format: {["Error message here"]=statement_here}
+---@param toValidate table
+---@return boolean
+function BulkValidate(toValidate)
+    for message,value in pairs(toValidate) do
+        if value then
+            print("TAD Error: "..message.."!")
+            return true
+        end
+    end
+    return false
 end

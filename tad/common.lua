@@ -23,10 +23,15 @@ function IsInt(str)
     return str:match("^%d+$") ~= nil
 end
 
----@param str string
----@return string, string
-function GetParts(str)
-    return str:match("^(.*)_(.*)$")
+---@param tbl table
+---@param optionalToIgnore table|nil
+---@return table
+function GetKeys(tbl, optionalToIgnore)
+    local keys = {}; optionalToIgnore = optionalToIgnore or {}
+    for k,_ in pairs(tbl) do
+        if not optionalToIgnore[k] then table.insert(keys,k) end
+    end
+    return keys
 end
 
 ---@param str string|integer|nil
