@@ -35,7 +35,7 @@ function SafeToInt(str)
     -- If num can't be converted, return 0
     -- Otherwise if num is a float, truncate with bitwise
     if not num then num = 0
-    elseif num % 1 ~= 0 then num = num | 0 end
+    elseif num % 1 ~= 0 then num = bit.bor(num, 0) end
     return num
 end
 
