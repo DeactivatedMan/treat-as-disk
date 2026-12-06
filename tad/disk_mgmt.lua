@@ -20,7 +20,7 @@ function GetData(optionalPath)
 
         local file = fs.open(optionalPath, "w")
         if not file then
-            print('TAD Error: Could not create file "'..optionalPath..'"!')
+            PrintAsError('Could not create file "'..optionalPath..'"')
             return nil
         end
         file.write("{}")
@@ -30,7 +30,7 @@ function GetData(optionalPath)
 
     local file = io.open(optionalPath, "r")
     if not file then
-        print('TAD Error: Could not open file "'..optionalPath..'"!')
+        PrintAsError('Could not open file "'..optionalPath..'"')
         return nil
     end
     local content = file:read("*a")
@@ -51,7 +51,7 @@ function SetData(data, optionalPath)
 
     local file = fs.open(optionalPath, "w")
     if not file then
-        print('TAD Error: Could not open file "'..optionalPath..'"!')
+        PrintAsError('Could not open file "'..optionalPath..'"')
         return false
     end
 
@@ -140,8 +140,7 @@ function RecacheDisks(optionalSkipFails)
 
     for diskId, diskData in pairs(data) do
         local diskPeriph = diskData["periph"] and peripheral.wrap(diskData["periph"])
-        if not diskPeriph then
-            print("Disk peripheral not found!")
+        if not diskPeriph then PrintAsError("Disk peripheral not found")
         else
             local diskCache = {}
 
@@ -152,7 +151,7 @@ function RecacheDisks(optionalSkipFails)
 
             local success = SetData(diskCache, CACHE_FOLDER..diskId)
             if not success then
-                print('TAD Error: Cache save failed for disk "'..diskId..'"!')
+                PrintAsError('Cache save failed for disk "'..diskId..'"')
                 if not optionalSkipFails then return false end
             end
         end
@@ -253,9 +252,36 @@ end
 function BulkValidate(toValidate)
     for message,value in pairs(toValidate) do
         if value then
-            print("TAD Error: "..message.."!")
+            PrintAsError(message)
             return true
         end
     end
     return false
+end
+
+--- Gets and validates the diskData for the provided diskId, returns an empty table if unavailable
+--- optionalErrorMsgs is just an array:
+--- {  dataMissingMessage, diskDataMissingMessage }
+---@param diskId string
+---@param optionalErrorMsgs table|nil
+---@return table|nil, table|nil
+function GetDiskData(diskId, optionalErrorMsgs)
+    if not optionalErrorMsgs then optionalErrorMsgs = {} end
+
+    if not diskId then
+        PrintAsError("Needs a Disk ID")
+        return nil, nil
+    end
+
+    local data = GetData()
+    if not data then
+        PrintAsError(optionalErrorMsgs[1])
+        return nil, nil
+    end
+
+    local diskData = data[diskId]
+    if not diskData then
+        PrintAsError(optionalErrorMsgs[2])
+        return nil, nil
+    else return diskData, data end
 end

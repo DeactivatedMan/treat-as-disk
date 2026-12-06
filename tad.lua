@@ -1,4 +1,5 @@
 dofile("tad/api.lua")
+dofile("tad/common.lua")
 
 local args = {...}
 
@@ -18,7 +19,7 @@ elseif args[1] == "l" or args[1] == "list" then
     return
 elseif args[1] == "p" or args[1] == "part" then
     if #args < 4 then
-        print("TAD Error: Not enough arguments!")
+        PrintAsError("Not enough arguments")
         return
     end
 
@@ -34,7 +35,7 @@ elseif args[1] == "p" or args[1] == "part" then
     end
 elseif args[1] == "r" or args[1] == "rule" then
     if #args < 4 then
-        print("TAD Error: Not enough arguments!")
+        PrintAsError("Not enough arguments")
         return
     elseif args[2] == "clear" then args[5] = "*" end
 

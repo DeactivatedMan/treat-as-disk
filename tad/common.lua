@@ -45,3 +45,11 @@ function SafeToInt(str)
     elseif num % 1 ~= 0 then num = bit.bor(num, 0) end
     return num
 end
+
+--- I cba to keep writing this over and over again<br>
+--- If str is nil, won't print anything<br><br>
+--- Print("TAD Error: {str}!")
+---@param str string|nil
+function PrintAsError(str)
+    if str then print("TAD Error: "..str.."!") end
+end

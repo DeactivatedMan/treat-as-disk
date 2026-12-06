@@ -12,7 +12,7 @@ function Reload()
     print("TAD: Reloading TAD...")
     local success = ReloadDisks()
     if success then print("TAD: Reloaded!")
-    else print("TAD Error: Reload failed because data could not be set!") end
+    else PrintAsError("Reload failed because data could not be set") end
     return success
 end
 
@@ -24,7 +24,7 @@ end
 function Lsblk(optionalDiskId)
     local data = GetData()
     if not data then
-        print("TAD Error: Cannot list without data.json!")
+        PrintAsError("Cannot list without data.json")
         return false
     end
 
@@ -32,7 +32,7 @@ function Lsblk(optionalDiskId)
         if data[optionalDiskId] then
             data = {[optionalDiskId]=data[optionalDiskId]}
         else
-            print('TAD Error: Disk ID "' .. optionalDiskId .. '" not found!')
+            PrintAsError('Disk ID "' .. optionalDiskId .. '" not found')
             return false
         end
     end
@@ -45,23 +45,11 @@ end
 ---@param diskId string
 ---@return boolean
 function LogMetadataFor(diskId)
-    if not diskId then
-        print("TAD Error: Invalid diskId!")
-        return false
-    end
-
-    local data = GetData()
-    if not data then
-        print("TAD Error: Cannot list without data.json!")
-        return false
-    end
-
-    local diskData = data[diskId]
+    local diskData = GetDiskData(diskId) -- Only takes diskData from GetDiskData
     if not diskData then
-        print("TAD Error: Invalid diskId!")
+        PrintAsError("Could not get data")
         return false
     end
-    -- "%s - %d slots - %d items"
     print(string.format([[
 
     DiskID: %s
@@ -82,8 +70,8 @@ function Recache(optionalSkipFails)
     print("TAD: Recaching")
     local success = RecacheDisks(optionalSkipFails)
     if success then print("TAD: Recached disks!")
-    else print("TAD Error: Could not recache disks!") end
-    return true
+    else PrintAsError("Could not recache disks") end
+    return success
 end
 
 --region Partitions
@@ -97,28 +85,22 @@ function AddPartition(diskId, partId, size, optionalRule)
     --region Validation
     size = SafeToInt(size)
     if BulkValidate({
-        ["Needs a Disk ID"]=not diskId,
         ["Needs a Partition ID"]=not partId,
-        ["Invalid Size"]=not size or size < 1,
+        ["Invalid Size"]=not size or size < 1
     }) then return false
     elseif not optionalRule then optionalRule = "*" end
 
-    local data = GetData()
-    if not data then
-        print("TAD Error: Cannot add partitions without data.json!")
-        return false
-    end
-
-    local diskData = data[diskId]
-    if BulkValidate({
-        ['Disk "' .. diskId .. '" not found']=not diskData,
-        ['Partition "' .. partId .. '" already exists on this disk!']=diskData[partId],
-    }) then return false end
+    local diskData, data = GetDiskData(diskId, {
+        "Cannot add partitions without data.json",
+        'Disk "'..diskId..'" not found'
+    })
+    if not diskData or not data then return false end
 
     local diskSize = diskData["size"]
     if BulkValidate({
+        ['Partition "'..partId..'" already exists on this disk']=diskData and diskData[partId] ~= nil,
         ["Disk does not have size data"]=not diskSize,
-        ['Disk too small, only " .. diskSize .. " slots available on disk']=size > diskSize,
+        ["Disk too small, only "..diskSize.." slots on this disk"]=size > diskSize
     }) then return false end
     --endregion Validation
 
@@ -140,9 +122,7 @@ function AddPartition(diskId, partId, size, optionalRule)
     end
 
     -- Sort by starting index
-    table.sort(partitions, function (a,b)
-        return a.starts < b.starts
-    end)
+    table.sort(partitions, function (a,b) return a.starts < b.starts end)
 
     -- If no existing partitions, just put at start
     if #partitions == 0 then
@@ -182,7 +162,7 @@ function AddPartition(diskId, partId, size, optionalRule)
     --endregion Lots of checking
 
     if not startAt then
-        print("TAD Error: No available space on disk for a partition of " .. size .. " slots!")
+        PrintAsError("No available space on disk for a partition of " .. size .. " slots")
         return false
     end
 
@@ -195,7 +175,7 @@ function AddPartition(diskId, partId, size, optionalRule)
     data[diskId] = diskData
     local success = SetData(data)
     if success then print('TAD: Added partition "'..partId..'" of '..size..' slots to disk "'..diskId..'"!')
-    else print("TAD Error: Failed to save new data!") end
+    else PrintAsError("Failed to save new data") end
     return success
 end
 
@@ -203,31 +183,22 @@ end
 ---@param partId string
 ---@return boolean
 function DeletePartition(diskId, partId)
-    if not diskId or not partId then
-        print("TAD Error: Needs both a Disk ID and Partition ID!")
+    if not partId then
+        PrintAsError("Needs a Partition ID")
         return false
     end
 
-    local data = GetData()
-    if not data then
-        print("TAD Error: Cannot delete partitions without data.json!")
-        return false
-    end
-
-    local diskData = data[diskId]
-    if not diskData then
-        print('TAD Error: Disk "' .. diskId .. '" not found!')
-        return false
-    elseif not diskData[partId] then
-        print('TAD Error: Partition "' .. partId .. '" does not exist on this disk!')
-        return false
-    end
+    local diskData,data = GetDiskData(diskId, {
+        "Cannot delete partitions without data.json",
+        'Disk "' .. diskId .. '" not found'
+    })
+    if not diskData or not data then return false end
 
     diskData[partId] = nil
     data[diskId] = diskData
     local success = SetData(data)
     if success then print('TAD: Removed partition "'..partId..'" from disk "'..diskId..'"!')
-    else print("TAD Error: Failed to save new data!") end
+    else PrintAsError("Failed to save new data") end
     return success
 end
 
@@ -238,33 +209,24 @@ end
 function ResizePartition(diskId, partId, size)
     --region Validation
     size = SafeToInt(size)
-    if not diskId or not partId then
-        print("TAD Error: Needs both a Disk ID and Partition ID!")
-        return false
-    elseif not size or size < 1 then
-        print("TAD Error: Invalid size!")
-        return false
-    end
+    if BulkValidate({
+        ["Needs a Partition ID"]=not partId,
+        ["Invalid size"]=not size or size < 1,
+    }) then return false end
 
-    local data = GetData()
-    if not data then
-        print("TAD Error: Cannot add partitions without data.json!")
-        return false
-    end
+    local diskData,data = GetDiskData(diskId, {
+        "Cannot add partitions without data.json",
+        'Disk "' .. diskId .. '" not found'
+    })
 
-    local diskData = data[diskId]
-    if not diskData then
-        print('TAD Error: Disk "' .. diskId .. '" not found!')
-        return false
-    elseif not diskData[partId] then
-        print('TAD Error: Partition "' .. partId .. '" does not exist on this disk!')
-        return false
-    elseif diskData["size"] < size then
-        print("TAD Error: Disk is too small!")
-        return false
-    end
+    if BulkValidate({
+        ['Disk "' .. diskId .. '" not found']=not diskData or not data,
+        ['Partition "' .. partId .. '" does not exist on this disk']=diskData and not diskData[partId],
+        ["Disk is too small"]=diskData and diskData["size"] < size
+    }) or not diskData or not data then return false end
     --endregion Validation
 
+    --region Main functionality
     local partData = diskData[partId]
     if partData.size > size then -- Can always lower the size of a partition
         partData.size = size
@@ -304,16 +266,17 @@ function ResizePartition(diskId, partId, size)
             partData.starts = currEnd - size
             partData.size = size
         else
-            print('TAD Error: Not enough space to resize partition "'..partId..'" to '..size..' slots!')
+            PrintAsError('Not enough space to resize partition "'..partId..'" to '..size..' slots')
             return false
         end
     end
+    --endregion Main functionality
 
     diskData[partId] = partData
     data[diskId] = diskData
     local success = SetData(data)
     if success then print('TAD: Resized partition "'..partId..'" of disk "'..diskId..'" to '..size..' slots!')
-    else print("TAD Error: Failed to save new data!") end
+    else PrintAsError("Failed to save new data") end
     return success
 end
 
@@ -324,27 +287,16 @@ end
 ---@param optionalRule string|nil
 ---@return boolean
 function SetRule(diskId, partId, optionalRule)
-    --region Validation
-    if not diskId or not partId then
-        print("TAD Error: Needs both a Disk ID and Partition ID!")
-        return false
-    elseif not optionalRule then optionalRule = "*" end
+    local diskData,data = GetDiskData(diskId, {
+        "Cannot edit partitions without data.json",
+        'Disk "' .. diskId .. '" not found'
+    })
 
-    local data = GetData()
-    if not data then
-        print("TAD Error: Cannot add partitions without data.json!")
-        return false
-    end
-
-    local diskData = data[diskId]
-    if not diskData then
-        print('TAD Error: Disk "' .. diskId .. '" not found!')
-        return false
-    elseif not diskData[partId] then
-        print('TAD Error: Partition "' .. partId .. '" does not exist on this disk!')
-        return false
-    end
-    --endregion Validation
+    if BulkValidate({
+        ["Needs a Partition ID"]=not partId,
+        ['Disk "' .. diskId .. '" not found']=not diskData or not data,
+        ['Partition "' .. partId .. '" does not exist on this disk']=diskData and not diskData[partId]
+    }) or not diskData or not data then return false end
 
     local partData = diskData[partId]
     partData.rule = optionalRule
@@ -353,7 +305,7 @@ function SetRule(diskId, partId, optionalRule)
 
     local success = SetData(data)
     if success then print('TAD: Rule of partition "'..partId..'" of disk "'..diskId..'" changed to: '..optionalRule)
-    else print("TAD Error: Failed to save new data!") end
+    else PrintAsError("Failed to save new data!") end
     return success
 end
 
@@ -361,16 +313,12 @@ end
 ---@return boolean
 function InputItems()
     local inPeriph = peripheral.wrap(INPUT_PERIPHERAL)
-    if not inPeriph or not peripheral.hasType(inPeriph, "inventory") then
-        print("TAD Error: Invalid input container!")
-        return false
-    end
-
     local data = GetData()
-    if not data then
-        print("TAD Error: Cannot add partitions without data.json!")
-        return false
-    end
+
+    if BulkValidate({
+        ["Invalid input container"]=not inPeriph or not peripheral.hasType(inPeriph, "inventory"),
+        ["Cannot input items without data.json"]=not data
+    }) or not data then return false end
 
     local rawList = inPeriph.list()
     local betterList = {}
@@ -515,7 +463,7 @@ function InputItems()
     end
 
     if betterList and #betterList > 0 then
-        print("TAD Error: Not enough space, try paritioning some more!")
+        PrintAsError("Not enough space, try paritioning some more!")
         return false
     else return true end
 end
@@ -526,27 +474,17 @@ end
 ---@param optionalToTransfer integer|nil
 ---@return boolean
 function SearchItems(search, optionalToTransfer)
-    if not search or search == "" then
-        print("TAD Error: Include a search term!")
-        return false
-    end
-
     local outPeriph = peripheral.wrap(OUTPUT_PERIPHERAL)
-    if not outPeriph or not peripheral.hasType(outPeriph, "inventory") then
-        print("TAD Error: Invalid output container!")
-        return false
-    end
+    if BulkValidate({
+        ["Include a search term"]=not search or search == "",
+        ["Invalid output container"]=not outPeriph or not peripheral.hasType(outPeriph, "inventory")
+    }) then return false end
 
     local data = GetData()
-    if not data then
-        print("TAD Error: Cannot search without data.json!")
-        return false
-    end
-
-    if not fs.exists(CACHE_FOLDER) or not fs.isDir(CACHE_FOLDER) then
-        print("TAD Error: Invalid or missing cache folder!")
-        return false
-    end
+    if BulkValidate({
+        ["Cannot search without data.json"]=not data,
+        ["Invalid or missing cache folder"]=not fs.exists(CACHE_FOLDER) or not fs.isDir(CACHE_FOLDER)
+    }) or not data then return false end
 
     --local files = fs.list(CACHE_FOLDER)
     optionalToTransfer = SafeToInt(optionalToTransfer)
@@ -556,7 +494,7 @@ function SearchItems(search, optionalToTransfer)
         local diskCache = GetData(CACHE_FOLDER..diskId)
         if diskCache then
             local diskPeriph = peripheral.wrap(diskData["periph"])
-            
+
             -- Loop through every itemId and their slots
             for itemId, slots in pairs(diskCache) do
                 if itemId==search or string.find(itemId, search, 1, true) or itemId:match(search) then
@@ -565,7 +503,7 @@ function SearchItems(search, optionalToTransfer)
                         for i=#slots, 1, -1 do
                             local slot = slots[i]
                             local transferred = peripheral.call(diskData["periph"], "pushItems", OUTPUT_PERIPHERAL, slot, optionalToTransfer)
-                            
+
                             if transferred > 0 then
                                 optionalToTransfer = optionalToTransfer - transferred
 
@@ -585,7 +523,7 @@ function SearchItems(search, optionalToTransfer)
 
                         -- If all slots for this itemId are empty, remove from cache
                         if #slots == 0 then diskCache[itemId] = nil end
-                    else print('Found "'..itemId..'" (x)'..#slots..' slots) in "'..diskId..'"') end
+                    else print('Found "'..itemId..'" (x'..#slots..' slots) in "'..diskId..'"') end
                 end
             end
             -- Save diskCache here
