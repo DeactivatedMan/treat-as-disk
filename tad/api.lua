@@ -287,6 +287,7 @@ end
 ---@param optionalRule string|nil
 ---@return boolean
 function SetRule(diskId, partId, optionalRule)
+    if not optionalRule then optionalRule = "*" end
     local diskData,data = GetDiskData(diskId, {
         "Cannot edit partitions without data.json",
         'Disk "' .. diskId .. '" not found'
@@ -294,7 +295,7 @@ function SetRule(diskId, partId, optionalRule)
 
     if BulkValidate({
         ["Needs a Partition ID"]=not partId,
-        ['Disk "' .. diskId .. '" not found']=not diskData or not data,
+        [""]=not diskData or not data,
         ['Partition "' .. partId .. '" does not exist on this disk']=diskData and not diskData[partId]
     }) or not diskData or not data then return false end
 
@@ -463,7 +464,7 @@ function InputItems()
     end
 
     if betterList and #betterList > 0 then
-        PrintAsError("Not enough space, try paritioning some more!")
+        PrintAsError("Not enough space, try paritioning some more")
         return false
     else return true end
 end
@@ -489,6 +490,7 @@ function SearchItems(search, optionalToTransfer)
     --local files = fs.list(CACHE_FOLDER)
     optionalToTransfer = SafeToInt(optionalToTransfer)
     local doTransfer = optionalToTransfer ~= nil and optionalToTransfer > 0
+    local notFound = true
     -- Loops through every file in the cache folder
     for diskId, diskData in pairs(data) do
         local diskCache = GetData(CACHE_FOLDER..diskId)
@@ -523,7 +525,10 @@ function SearchItems(search, optionalToTransfer)
 
                         -- If all slots for this itemId are empty, remove from cache
                         if #slots == 0 then diskCache[itemId] = nil end
-                    else print('Found "'..itemId..'" (x'..#slots..' slots) in "'..diskId..'"') end
+                    else
+                        print('Found "'..itemId..'" (x'..#slots..' slots) in "'..diskId..'"')
+                        notFound = false
+                    end
                 end
             end
             -- Save diskCache here
@@ -531,6 +536,7 @@ function SearchItems(search, optionalToTransfer)
         end
     end
 
+    if notFound then print("TAD: Could not find item.") end
     return true
 end
 

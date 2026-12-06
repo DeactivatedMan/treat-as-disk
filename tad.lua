@@ -34,13 +34,18 @@ elseif args[1] == "p" or args[1] == "part" then
         return
     end
 elseif args[1] == "r" or args[1] == "rule" then
+    local valid = {
+        set=true,
+        clear=true,
+        reset=true
+    }
     if #args < 4 then
         PrintAsError("Not enough arguments")
         return
-    elseif args[2] == "clear" then args[5] = "*" end
-
-    SetRule(args[3], args[4], args[5])
-    return
+    elseif valid[args[2]] then
+        SetRule(args[3], args[4], args[5])
+        return
+    end
 elseif args[1] == "input" then
     InputItems()
     return
@@ -56,4 +61,4 @@ elseif args[1] == "m" or args[1] == "meta" then
 end
 
 
-print('TAD: Unknown command "tad '..args[1]..'"')
+print('TAD: Unknown  "tad '..table.concat(args, " ")..'"')

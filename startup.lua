@@ -20,7 +20,7 @@ local function completeTad(_, index, text, previousText)
                 return completion.choice(text, GetDiskIds())
             end
         elseif subcmd == "part" or subcmd == "p" then -- tad part
-            return completion.choice(text, {"add", "remove", "rm", "delete", "resize", "res"})
+            return completion.choice(text, {"add", "remove", "resize",})
         elseif subcmd == "rule" or subcmd == "r" then -- tad rule
             return completion.choice(text, {"set", "clear"})
         end

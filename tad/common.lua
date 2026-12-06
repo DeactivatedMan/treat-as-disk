@@ -27,6 +27,7 @@ end
 ---@param optionalToIgnore table|nil
 ---@return table
 function GetKeys(tbl, optionalToIgnore)
+    if not tbl then return {} end
     local keys = {}; optionalToIgnore = optionalToIgnore or {}
     for k,_ in pairs(tbl) do
         if not optionalToIgnore[k] then table.insert(keys,k) end
@@ -51,5 +52,5 @@ end
 --- Print("TAD Error: {str}!")
 ---@param str string|nil
 function PrintAsError(str)
-    if str then print("TAD Error: "..str.."!") end
+    if str and str ~= "" then print("TAD Error: "..str.."!") end
 end
