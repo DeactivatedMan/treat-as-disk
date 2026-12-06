@@ -1,3 +1,21 @@
+DISK_METADATA = {
+    ["stack_size"]=true,
+    ["size"]=true,
+    ["periph"]=true
+}
+
+-- Need to make a way to change this later
+INPUT_PERIPHERAL = "minecraft:barrel_4"
+
+-- Can't move from these containers to containers on modems
+PERIPHS_TO_IGNORE = {
+    ["left"]=true, ["right"]=true,
+    ["up"]=true, ["down"]=true,
+    ["front"]=true,["back"]=true
+}
+
+CACHE_FOLDER = "/tad/cache/"
+
 function IsInt(str)
     return str:match("^%d+$") ~= nil
 end
@@ -23,7 +41,7 @@ function PrintLsblkStyle(data)
         -- Collect all partition names
         local partition_keys = {}
         for k, _ in pairs(disk_content) do
-            if k ~= "size" and k ~= "stack_size" then -- Disk metadata
+            if not DISK_METADATA[k] then -- Disk metadata
                 table.insert(partition_keys, k)
             end
         end

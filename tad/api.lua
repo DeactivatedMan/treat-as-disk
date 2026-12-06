@@ -84,7 +84,7 @@ function AddPartition(diskId, partId, size, optionalRule)
     -- Get all existing partitions
     local partitions = {}
     for k,v in pairs(diskData) do
-        if k ~= "size" and k ~= "stack_size" then
+        if not DISK_METADATA[k] then
             table.insert(partitions, {id=k, starts=v.starts, size=v.size})
         end
     end
@@ -216,7 +216,7 @@ function ResizePartition(diskId, partId, size)
 
         local partitions = {}
         for k,v in pairs(diskData) do
-            if k ~= "size" and k ~= "stack_size" then
+            if not DISK_METADATA[k] then
                 table.insert(partitions, {id=k, starts=v.starts, size=v.size})
             end
         end
@@ -293,4 +293,108 @@ function SetRule(diskId, partId, optionalRule) -- If you leave optionalRule blan
     if success then print('TAD: Rule of partition "'..partId..'" of disk "'..diskId..'" changed to: '..optionalRule)
     else print("TAD Error: Failed to save new data!") end
     return success
+end
+
+function InputItems()
+    local inPeriph = peripheral.wrap(INPUT_PERIPHERAL)
+    if not inPeriph or not peripheral.hasType(inPeriph, "inventory") then
+        print("TAD Error: No container on the left of computer!")
+        return false
+    end
+
+    local data = GetData()
+    if not data then
+        print("TAD Error: Cannot add partitions without data.json!")
+        return false
+    end
+
+    local rawList = inPeriph.list()
+    local betterList = {}
+    local sigToIndex = {}
+
+    for slot, item in pairs(rawList) do
+        local stringsList = { item.name } -- Always includes the ItemID
+
+        -- Get NBT details like custom name, enchantments, etc
+        local details = inPeriph.getItemDetail(slot)
+        if not details then goto INPUT_BETTERLIST_CONTINUE end
+
+        if details.displayName then
+            table.insert(stringsList, details.displayName)
+        end
+
+        if details.enchantments then
+            for _, ench in ipairs(details.enchantments) do
+                if ench.name then table.insert(stringsList, ench.name) end
+            end
+        end
+
+        if details.effects then
+            for _, eff in ipairs(details.effects) do
+                if eff.name then table.insert(stringsList, eff.name) end
+            end
+        end
+
+        -- Make a new signature for this item's stringsList
+        local sig = table.concat(stringsList, "|")
+        if sigToIndex[sig] then
+            -- If item already exists in betterList then update count and append slot
+            local idx = sigToIndex[sig]
+            betterList[idx].count = betterList[idx].count + item.count
+            table.insert(betterList[idx].slots, slot)
+        else
+            -- If item doesn't already exist then add it to both lists
+            local idx = #betterList +1
+            betterList[idx] = {
+                ["count"] = item.count,
+                ["strings"] = stringsList,
+                ["slots"] = { slot }
+            }
+            sigToIndex[sig] = idx
+        end
+
+        ::INPUT_BETTERLIST_CONTINUE::
+    end
+
+    for _, diskData in pairs(data) do
+        local diskPeriph = diskData["periph"] and peripheral.wrap(diskData["periph"])
+        if not diskPeriph then
+            print("Disk Peripheral not found!")
+            goto INPUT_DISK_CONTINUE
+        end
+
+        for partId, partData in pairs (diskData) do
+            if DISK_METADATA[partId] then goto INPUT_PART_CONTINUE end
+
+            local rule = partData.rule
+
+            for _, itemData in pairs(betterList) do
+                local matched = rule == "*"
+                if not matched then for _, text in ipairs(itemData.strings) do
+                    if text:match(rule) then
+                        matched = true
+                        break
+                    end
+                end end
+
+                if matched then -- Try push to every slot in the partition
+                    for _, slot in ipairs(itemData.slots) do
+                        if itemData.count <= 0 then break end
+
+                        for i=partData.starts, partData.starts+partData.size-1, 1 do
+                            local transferred = peripheral.call(INPUT_PERIPHERAL, "pushItems", diskData["periph"], slot, 9999, i) or 0
+                            itemData.count = itemData.count - transferred
+
+                            if itemData.count <= 0 then break end
+                        end
+                    end
+                end
+            end
+
+            ::INPUT_PART_CONTINUE::
+        end
+
+        ::INPUT_DISK_CONTINUE::
+    end
+
 end

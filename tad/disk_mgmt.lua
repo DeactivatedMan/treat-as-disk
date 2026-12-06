@@ -2,15 +2,17 @@ dofile("tad/common.lua")
 
 --region data.json
 local dataPath = "tad/data.json"
-function GetData()
-    if not fs.exists(dataPath) then
+function GetData(optionalPath)
+    if not optionalPath then optionalPath = dataPath end
+
+    if not fs.exists(optionalPath) then
         print("TAD Error: data.json is missing!")
         return nil
     end
 
-    local file = io.open(dataPath, "r")
+    local file = io.open(optionalPath, "r")
     if not file then
-        print("TAD Error: Could not open data.json!")
+        print('TAD Error: Could not open file !'..optionalPath..'"!')
         return nil
     end
     local content = file:read("*a")
@@ -19,12 +21,13 @@ function GetData()
     return textutils.unserialiseJSON(content)
 end
 
-function SetData(data)
+function SetData(data, optionalPath)
+    if not optionalPath then optionalPath = dataPath end
     local str = textutils.serialiseJSON(data)
 
-    local file = fs.open(dataPath, "w")
+    local file = fs.open(optionalPath, "w")
     if not file then
-        print("TAD Error: Could not open data.json!")
+        print('TAD Error: Could not open file !'..optionalPath..'"!')
         return false
     end
 
@@ -47,12 +50,10 @@ function ReloadDisks()
     -- Later need to add a check for if a disk isn't in peripheral.getNames() but is in data.json
 
     local data = GetData()
-    if not data then
-        print("TAD Error: Reload failed because data is nil!")
-    end
+    if not data then print("TAD Error: Reload failed because data is nil!"); return end
 
     for _, periph in ipairs(peripheral.getNames()) do
-        if not periph then goto RELOAD_CONTINUE end
+        if not periph or PERIPHS_TO_IGNORE[periph] or periph == INPUT_PERIPHERAL then goto RELOAD_CONTINUE end
 
         -- Check if storage, skip if not
         if not peripheral.hasType(periph, "inventory") then goto RELOAD_CONTINUE end
@@ -77,7 +78,8 @@ function ReloadDisks()
         -- Check if diskId is in the data dictionary, add a new dictionary under diskId if not
         if data then
             -- If not in the data dictionary, add a new item with metadata
-            if not data[diskId] then data[diskId] = {["size"]=slot_size,["stack_size"]=stack_size}
+            if not data[diskId] then
+                data[diskId] = {["size"]=slot_size,["stack_size"]=stack_size,["periph"]=periph}
             else -- If already in the dictionary, update the size and stack size values
                 local prevData = data[diskId]
                 prevData["size"] = slot_size
@@ -129,3 +131,8 @@ function DiskIdFromPeriph(periph)
     return secondIdx .. presetName .. index
 end
 --endregion DiskIdFromPeriph
+
+function AddToCache(diskId, partId, slot, itemId)
+    local data = GetData(CACHE_FOLDER..diskId)
+    if not data then print('TAD Error: Cache for disk "'..diskId..'" missing!'); return end
+end

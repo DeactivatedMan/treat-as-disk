@@ -48,6 +48,9 @@ elseif args[1] == "r" or args[1] == "rule" then
 
     SetRule(args[3], args[4], args[5])
     return
+elseif args[1] == "input" then
+    InputItems()
+    return
 end
 
 
