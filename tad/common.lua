@@ -28,11 +28,14 @@ function GetParts(str)
     return str:match("^(.*)_(.*)$")
 end
 
----@param str string
+---@param str string|integer
 ---@return integer
 function SafeToInt(str)
     local num = tonumber(str)
-    if not num then num = 0 end
+    -- If num can't be converted, return 0
+    -- Otherwise if num is a float, truncate with bitwise
+    if not num then num = 0
+    elseif num % 1 ~= 0 then num = num | 0 end
     return num
 end
 

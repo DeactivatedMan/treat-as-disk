@@ -426,7 +426,7 @@ function InputItems()
         if #betterList == 0 then -- If betterList is entirely cleared, no need to do anything else
             SetData(diskCache, CACHE_FOLDER..diskId)
             --goto INPUT_DISK_CONTINUE
-            return
+            return true
         end
 
         -- Slow method, loops through all partitions and matches with regex
@@ -479,5 +479,5 @@ function InputItems()
         SetData(diskCache, CACHE_FOLDER..diskId)
         ::INPUT_DISK_CONTINUE::
     end
-
+    return true
 end
