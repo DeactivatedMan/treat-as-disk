@@ -3,6 +3,10 @@ dofile("tad/common.lua")
 
 -- All functions return a true/false success value
 -- Any value with "optional" at the start, as the name suggests, is optional
+
+--- Goes through all connected peripherals and checks for new containers<br>
+--- All new containers are added to data.json<br><br>
+--- Literally just a wrapper for disk_mgmt.lua's ReloadDisks()
 ---@return boolean
 function Reload()
     print("TAD: Reloading TAD...")
@@ -11,6 +15,10 @@ function Reload()
     else print("TAD Error: Reload failed because data could not be set!") end
     return success
 end
+
+--- Shows disk(s) and all it's partitions in a format similar to the "lsblk" Linux command<br>
+--- Can input an optional diskId to just show the partitions of that disk<br><br>
+--- Pretty much just a wrapper for disk_mgmt.lua's PrintLsblkStyle()
 ---@param optionalDiskId string|nil
 ---@return boolean
 function Lsblk(optionalDiskId)
@@ -33,6 +41,9 @@ function Lsblk(optionalDiskId)
     return true
 end
 
+--- Goes through all disks in data.json, gets a list of all items, and rewrites it all to cache<br>
+--- If SkipFails is nil/false, recaching will stop if it SetData() fails<br><br>
+--- Literally just a wrapper for disk_mgmt.lua's RecacheDisks()
 ---@param optionalSkipFails boolean|nil
 ---@return boolean
 function Recache(optionalSkipFails)
@@ -324,11 +335,12 @@ function SetRule(diskId, partId, optionalRule)
     return success
 end
 
+--- Takes all the items from INPUT_PERIPHERAL and puts them in connected disks
 ---@return boolean
 function InputItems()
     local inPeriph = peripheral.wrap(INPUT_PERIPHERAL)
     if not inPeriph or not peripheral.hasType(inPeriph, "inventory") then
-        print("TAD Error: No container on the left of computer!")
+        print("TAD Error: Invalid input container!")
         return false
     end
 
@@ -479,5 +491,85 @@ function InputItems()
         SetData(diskCache, CACHE_FOLDER..diskId)
         ::INPUT_DISK_CONTINUE::
     end
+
+    if betterList and #betterList > 0 then
+        print("TAD Error: Not enough space, try paritioning some more!")
+        return false
+    else return true end
+end
+
+--- Searches through the cached for the provided search term<br>
+--- ToTransfer value of >0 will transfer that amount to OUTPUT_PERIPHERAL
+---@param search string
+---@param optionalToTransfer integer|nil
+---@return boolean
+function SearchItems(search, optionalToTransfer)
+    if not search or search == "" then
+        print("TAD Error: Include a search term!")
+        return false
+    end
+
+    local outPeriph = peripheral.wrap(OUTPUT_PERIPHERAL)
+    if not outPeriph or not peripheral.hasType(outPeriph, "inventory") then
+        print("TAD Error: Invalid output container!")
+        return false
+    end
+
+    local data = GetData()
+    if not data then
+        print("TAD Error: Cannot search without data.json!")
+        return false
+    end
+
+    if not fs.exists(CACHE_FOLDER) or not fs.isDir(CACHE_FOLDER) then
+        print("TAD Error: Invalid or missing cache folder!")
+        return false
+    end
+
+    --local files = fs.list(CACHE_FOLDER)
+    optionalToTransfer = SafeToInt(optionalToTransfer)
+    local doTransfer = optionalToTransfer ~= nil and optionalToTransfer > 0
+    -- Loops through every file in the cache folder
+    for diskId, diskData in pairs(data) do
+        local diskCache = GetData(CACHE_FOLDER..diskId)
+        if diskCache then
+            local diskPeriph = peripheral.wrap(diskData["periph"])
+            
+            -- Loop through every itemId and their slots
+            for itemId, slots in pairs(diskCache) do
+                if itemId==search or string.find(itemId, search, 1, true) or itemId:match(search) then
+                    if doTransfer then
+                        -- Loop through every slot until optionalToTransfer <= 0
+                        for i=#slots, 1, -1 do
+                            local slot = slots[i]
+                            local transferred = peripheral.call(diskData["periph"], "pushItems", OUTPUT_PERIPHERAL, slot, optionalToTransfer)
+                            
+                            if transferred > 0 then
+                                optionalToTransfer = optionalToTransfer - transferred
+
+                                -- Update cache IF slot is empty
+                                if diskPeriph then
+                                    local detail = diskPeriph.getItemDetail(slot)
+                                    if not detail then table.remove(slots, i) end
+                                end
+
+                                -- If transferred everything, save cache then exit
+                                if optionalToTransfer <= 0 then
+                                    SetData(diskCache, CACHE_FOLDER..diskId)
+                                    return true
+                                end
+                            end
+                        end
+
+                        -- If all slots for this itemId are empty, remove from cache
+                        if #slots == 0 then diskCache[itemId] = nil end
+                    else print('Found "'..itemId..'" (x)'..#slots..' slots) in "'..diskId..'"') end
+                end
+            end
+            -- Save diskCache here
+            SetData(diskCache, CACHE_FOLDER..diskId)
+        end
+    end
+
     return true
 end

@@ -54,6 +54,12 @@ elseif args[1] == "r" or args[1] == "rule" then
 elseif args[1] == "input" then
     InputItems()
     return
+elseif args[1] == "search" then
+    SearchItems(args[2])
+    return
+elseif args[1] == "output" then
+    SearchItems(args[2], args[3])
+    return
 end
 
 

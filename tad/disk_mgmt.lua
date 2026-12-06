@@ -2,10 +2,13 @@ dofile("tad/common.lua")
 
 --region data.json
 local dataPath = "tad/data.json"
+--- Gets the JSON data in a file<br>
+--- Defaults to data.json if optionalPath nil
 ---@param optionalPath string|nil
 ---@return table|nil
 function GetData(optionalPath)
     if not optionalPath then optionalPath = dataPath end
+    if fs.isDir(optionalPath) then return nil end
 
     -- If the file doesn't exist, create it with "{}" contents
     if not fs.exists(optionalPath) then
@@ -37,6 +40,8 @@ function GetData(optionalPath)
     return textutils.unserialiseJSON(content)
 end
 
+--- Sets the JSON data in a file<br>
+--- Defaults to data.json if optionalPath nil
 ---@param data table
 ---@param optionalPath string|nil
 ---@return boolean
@@ -56,10 +61,15 @@ function SetData(data, optionalPath)
 end
 --endregion data.json
 
+--- Internal, used by ReloadDisks() function
+---@param periph string
+---@return boolean
+---@private
 local function shouldForceLimit(periph)
     return periph:match("^minecraft:") or periph:match("^create:")
 end
-
+--- Goes through all connected peripherals and checks for new containers<br>
+--- All new containers are added to data.json
 ---@return boolean
 function ReloadDisks()
     -- Needs to:
@@ -115,6 +125,8 @@ function ReloadDisks()
     return SetData(data)
 end
 
+--- Goes through all disks in data.json, gets a list of all items, and rewrites it all to cache<br>
+--- If SkipFails is nil/false, recaching will stop if it SetData() fails
 ---@param optionalSkipFails boolean|nil
 ---@return boolean
 function RecacheDisks(optionalSkipFails)
@@ -146,7 +158,6 @@ function RecacheDisks(optionalSkipFails)
     return true
 end
 
---region DiskIdFromPeriph
 local presetNames = {
     ["minecraft:barrel"]="bar",
     ["minecraft:chest"]="cst",
@@ -158,7 +169,9 @@ local presetNames = {
     ["sophisticatedstorage:shulker_box"]="sbx",
     ["storagedrawers:standard_drawers"]="sds"
 }
-
+--- Converts the inputted peripheral name to a DiskId<br>
+--- Example 1: "minecraft:barrel_0" -> "bar0"<br>
+--- Example 2: "storagedrawers:standard_drawers_1_0" -> "1sds0"
 ---@param periph string
 ---@return string
 function DiskIdFromPeriph(periph)
@@ -184,4 +197,39 @@ function DiskIdFromPeriph(periph)
 
     return secondIdx .. presetName .. index
 end
---endregion DiskIdFromPeriph
+
+--- Shows disk(s) and all it's partitions in a format similar to the "lsblk" Linux command<br>
+--- Requires a table formatted like data.json
+---@param data table
+function PrintLsblkStyle(data)
+    -- Loops through each disk
+    for diskId, disk_content in pairs(data) do
+        -- Default fallbacks if metadata isn't set yet
+        local slot_size = disk_content.size or 0
+        local stack_size = disk_content.stack_size or 64
+        local total_items = slot_size * stack_size
+        
+        -- Collect all partition names
+        local partition_keys = {}
+        for k, _ in pairs(disk_content) do
+            if not DISK_METADATA[k] then -- Disk metadata
+                table.insert(partition_keys, k)
+            end
+        end
+        
+        -- Format the main disk header line
+        local disk_header = string.format("%s - %d %s - %d items", diskId, slot_size, "slots", total_items)
+        
+        print(disk_header)
+        if #partition_keys > 0 then -- Loops through every partition in this disk
+            for i, part_name in ipairs(partition_keys) do
+                local part_info = disk_content[part_name]
+                
+                -- Branch formatting for tree view
+                local branch_char = (i == #partition_keys) and "└─" or "├─"
+                
+                print(branch_char .. part_name .. " - " .. part_info.size .. " slots - " .. part_info.rule)
+            end
+        end
+    end
+end
