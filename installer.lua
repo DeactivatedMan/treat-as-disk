@@ -12,9 +12,9 @@ local files = {
     "reconfig_tad.lua"
 }
 local rejectPeriphs = {
-    ["left"]=true, ["right"]=true,
-    ["up"]=true, ["down"]=true,
-    ["front"]=true,["back"]=true
+    left=true, right=true,
+    top=true, bottom=true,
+    front=true, back=true
 }
 
 shell.execute("clear")

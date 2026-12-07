@@ -71,22 +71,16 @@ local function shouldForceLimit(periph)
     return periph:match("^minecraft:") or periph:match("^create:")
 end
 --- Goes through all connected peripherals and checks for new containers<br>
---- All new containers are added to data.json
+--- All new containers are added to data.json with their own diskId
 ---@return boolean
 function ReloadDisks()
-    -- Needs to:
-    -- Loop through all peripherals
-    -- Check each peripheral for if it's storage
-    -- Convert peripheral ID to disk ID
-    -- Store in data.json as a blank dict if not already stored
-
-    -- Later need to add a check for if a disk isn't in peripheral.getNames() but is in data.json
+    -- Need to add a check for if a disk isn't in peripheral.getNames() but is in data.json
 
     local data = GetData()
     if not data then print("TAD Error: Reload failed because data is nil!"); return false end
 
     for _, periph in ipairs(peripheral.getNames()) do
-        if not periph or PERIPHS_TO_IGNORE[periph] or periph == INPUT_PERIPHERAL then goto RELOAD_CONTINUE end
+        if not periph or PERIPHS_TO_IGNORE[periph] or periph == INPUT_PERIPHERAL or periph == OUTPUT_PERIPHERAL then goto RELOAD_CONTINUE end
 
         -- Check if storage, skip if not
         if not peripheral.hasType(periph, "inventory") then goto RELOAD_CONTINUE end
@@ -102,23 +96,20 @@ function ReloadDisks()
         -- Get total number of slots
         local slot_size = 0
         if disk.size then slot_size = disk.size() end
-        
+
         -- Get the stack size, which for some reason is bugged at 99 for Minecraft and Create
         local stack_size = 64
         if disk.getItemLimit and not shouldForceLimit(periph) then stack_size = disk.getItemLimit(2) end
 
-        
         -- Check if diskId is in the data dictionary, add a new dictionary under diskId if not
-        if data then
-            -- If not in the data dictionary, add a new item with metadata
-            if not data[diskId] then
-                data[diskId] = {["size"]=slot_size,["stack_size"]=stack_size,["periph"]=periph}
-            else -- If already in the dictionary, update the size and stack size values
-                local prevData = data[diskId]
-                prevData["size"] = slot_size
-                prevData["stack_size"] = stack_size
-                data[diskId] = prevData
-            end
+        -- If not in the data dictionary, add a new item with metadata
+        if not data[diskId] then
+            data[diskId] = {["size"]=slot_size,["stack_size"]=stack_size,["periph"]=periph}
+        else -- If already in the dictionary, update the size and stack size values
+            local prevData = data[diskId]
+            prevData["size"] = slot_size
+            prevData["stack_size"] = stack_size
+            data[diskId] = prevData
         end
 
         ::RELOAD_CONTINUE::

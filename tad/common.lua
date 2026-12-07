@@ -4,15 +4,14 @@ DISK_METADATA = {
     ["periph"]=true
 }
 
--- Need to make a way to change this later
 INPUT_PERIPHERAL = "minecraft:barrel_4"
 OUTPUT_PERIPHERAL = "minecraft:barrel_5"
 
 -- Can't move from these containers to containers on modems
 PERIPHS_TO_IGNORE = {
-    ["left"]=true, ["right"]=true,
-    ["up"]=true, ["down"]=true,
-    ["front"]=true,["back"]=true
+    left=true, right=true,
+    top=true, bottom=true,
+    front=true, back=true
 }
 
 CACHE_FOLDER = "/tad/cache/"
