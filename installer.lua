@@ -109,10 +109,10 @@ if foundFiles > 0 then
 end
 
 -- Prompt for starting the installer
-if not confirmChoice(
+if confirmChoice(
     "\nInstall TAD ("..#files.." files)? Y or N",
     {"yes", "no"},
-    "/Y/i",
+    "[yY]",
     "Quitting installer"
 ) then return end
 
@@ -175,7 +175,7 @@ end
 if confirmChoice(
     "\nSetup complete!\n\nRestart computer? Y or N",
     {"yes", "no"},
-    "/Y/i",
+    "[yY]",
     "Restarting computer..."
 ) then
     sleep(0.5)
