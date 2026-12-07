@@ -62,4 +62,6 @@ end
 shell.setCompletionFunction("tad.lua", completeTad)
 
 -- Deletes the custom MOTD for first installation
-for _,file in ipairs({".settings", "tad/motd"}) do if fs.exists(file) then fs.delete(file) end end
+local motdPath = "tad/motd"
+if fs.exists(motdPath) then fs.delete(motdPath) end
+if settings.get("motd.path")==motdPath then settings.unset("motd.path") end
