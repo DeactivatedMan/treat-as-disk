@@ -3,6 +3,8 @@ Treats all containers as disks, with their own partitions to store different set
 
 Each disk can have an (almost) infinite number of partitions, and each partition has it's own rule using Regex.
 
+Install command: ```wget https://raw.githubusercontent.com/DeactivatedMan/treat-as-disk/refs/heads/main/installer.lua```
+
 ## Commands
 `tad reload` - Goes through all connected peripherals and adds any new containers to data.json    
 `tad recache` - Goes through all disks in data.json and rewrites their cache

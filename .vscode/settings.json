@@ -4,6 +4,9 @@
         "textutils",
         "peripheral",
         "bit",
-        "shell"
+        "shell",
+        "read",
+        "sleep",
+        "settings"
     ]
 }

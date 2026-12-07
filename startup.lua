@@ -60,3 +60,6 @@ end
 
 -- Register the completion function for tad.lua
 shell.setCompletionFunction("tad.lua", completeTad)
+
+-- Deletes the custom MOTD for first installation
+for _,file in ipairs({".settings", "tad/motd"}) do if fs.exists(file) then fs.delete(file) end end
