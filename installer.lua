@@ -8,7 +8,8 @@ local files = {
     "tad.lua",
     "tad/api.lua",
     "tad/common.lua",
-    "tad/disk_mgmt.lua"
+    "tad/disk_mgmt.lua",
+    "reconfig_tad.lua"
 }
 local rejectPeriphs = {
     ["left"]=true, ["right"]=true,
@@ -117,7 +118,7 @@ if not confirmChoice(
 
 -- Installs all the files from github repo
 print("\nStarting installation.")
-for _,file in ipairs(files) do shell.execute("wget", prefix..file, (file=="installer.lua" and "reconfig_tad.lua" or file) ) end
+for _,file in ipairs(files) do if file ~= "reconfig_tad.lua" then shell.execute("wget", prefix..file, (file=="installer.lua" and "reconfig_tad.lua" or file) ) end end
 if true then -- Goto made me do it, again...
     local motd = fs.open("tad/motd", "w")
     motd.writeLine('TreatAsDisk installed! Try out the "tad" commands!')
