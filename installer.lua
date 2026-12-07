@@ -3,6 +3,7 @@ local prefix = "https://raw.githubusercontent.com/DeactivatedMan/treat-as-disk/r
 local commonFile = "tad/common.lua"
 
 local files = {
+    "installer.lua",
     "startup.lua",
     "tad.lua",
     "tad/api.lua",
@@ -116,7 +117,7 @@ if not confirmChoice(
 
 -- Installs all the files from github repo
 print("\nStarting installation.")
-for _,file in ipairs(files) do shell.execute("wget", prefix..file, file) end
+for _,file in ipairs(files) do shell.execute("wget", prefix..file, (file=="installer.lua" and "reconfig_tad" or file) ) end
 if true then -- Goto made me do it, again...
     local motd = fs.open("tad/motd", "w")
     motd.writeLine('TreatAsDisk installed! Try out the "tad" commands!')
